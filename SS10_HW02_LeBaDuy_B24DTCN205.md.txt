@@ -1,0 +1,102 @@
+# BÀI TẬP VỀ NHÀ - SESSION 10
+## BÀI 2: TỐI ƯU HÓA PROMPT ĐẶC TẢ YÊU CẦU CHỨC NĂNG
+
+* **Họ và tên:** Lê Bá Duy
+* **Mã số sinh viên:** B24DTCN205
+* **Lớp:** IT212 - SS10
+
+---
+
+### 1. Prompt tối ưu (Tuân thủ cấu trúc 5 thành phần)
+
+```markdown
+**Vai trò (Role):**
+Bạn là một Senior System Analyst chuyên về thiết kế hệ thống và bảo mật thông tin.
+
+**Mục tiêu (Goal):**
+Đặc tả chi tiết tài liệu Yêu cầu Chức năng (Functional Requirements - FR) cho module Đăng nhập (Authentication) của hệ thống Shop AI, đảm bảo các luồng nghiệp vụ hoạt động an toàn và xử lý chính xác các trường hợp biên/ngoại lệ.
+
+**Ngữ cảnh (Context):**
+Shop AI sử dụng cơ chế xác thực Stateless qua JWT (gồm Access Token hạn ngắn và Refresh Token hạn dài lưu trong HttpOnly, Secure Cookie ở client) và phân quyền truy cập dựa trên vai trò (RBAC).
+
+**Ràng buộc (Constraints):**
+Đặc tả chi tiết cách hệ thống xử lý 3 trường hợp ngoại lệ (Edge Cases) sau mà không sử dụng các mô tả chung chung hay mơ hồ:
+1. Người dùng nhập sai mật khẩu quá 5 lần liên tiếp: Khóa tài khoản tạm thời trong 15 phút, ghi nhận log bảo mật mức WARN, gửi email cảnh báo đăng nhập bất thường, và yêu cầu xác thực thêm mã CAPTCHA ở lần đăng nhập tiếp theo sau khi mở khóa.
+2. Token JWT (Access Token) hết hạn trong lúc phiên làm việc đang diễn ra: Thực hiện cơ chế "Silent Refresh Token" bằng cách gửi Refresh Token dưới nền để lấy Access Token mới. Nếu Refresh Token cũng hết hạn hoặc không hợp lệ, thu hồi phiên làm việc, xóa cookie liên quan ở client và chuyển hướng về trang đăng nhập kèm thông báo.
+3. Tài khoản người dùng ở trạng thái khóa (Inactive/Suspended) nhưng cố tình thực hiện đăng nhập: Từ chối truy cập ngay ở tầng kiểm tra trạng thái, ghi log bảo mật nội bộ với mã lỗi `ERR_ACCOUNT_DISABLED` và trả về thông báo chung ra ngoài giao diện để tránh lộ thông tin dò quét ("Tên đăng nhập hoặc mật khẩu không chính xác hoặc tài khoản đã bị tạm khóa. Vui lòng liên hệ quản trị viên.").
+
+**Định dạng (Format):**
+Tài liệu viết bằng Tiếng Việt dưới dạng Markdown gồm:
+- Mô tả tổng quan chức năng.
+- Tiền điều kiện (Pre-conditions).
+- Luồng xử lý chính (Main Flow) dạng bảng (Bước | Tác nhân | Hành động | Phản hồi | HTTP Status).
+- Luồng ngoại lệ (Exception Flows) chi tiết cho 3 trường hợp trên.
+- Ràng buộc bảo mật phi chức năng.
+```
+
+---
+
+### 2. Tài liệu Functional Requirements do AI sinh ra
+
+```markdown
+# ĐẶC TẢ YÊU CẦU CHỨC NĂNG: MODULE ĐĂNG NHẬP (AUTHENTICATION) - SHOP AI
+
+## 1. Mô tả tổng quan chức năng
+Chức năng cho phép người dùng đăng nhập vào hệ thống Shop AI bằng Email và Mật khẩu. Hệ thống tiến hành xác thực thông tin, kiểm tra trạng thái tài khoản, cấp phát Access Token & Refresh Token (JWT) và điều hướng người dùng dựa trên vai trò (RBAC).
+
+## 2. Tiền điều kiện (Pre-conditions)
+* Người dùng đã có tài khoản tồn tại trong hệ thống.
+* Trình duyệt của người dùng hỗ trợ lưu trữ Cookie bảo mật (HttpOnly).
+
+## 3. Luồng xử lý chính (Main Flow)
+
+| Bước | Tác nhân | Hành động | Phản hồi hệ thống | HTTP Status |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Người dùng | Truy cập đường dẫn `/login`. | Hiển thị giao diện đăng nhập (Email, Mật khẩu). | `200 OK` |
+| 2 | Người dùng | Nhập Email, Mật khẩu và nhấn "Đăng nhập". | Gửi yêu cầu POST chứa dữ liệu đăng nhập đến `/api/v1/auth/login`. | API Request |
+| 3 | Hệ thống | | Kiểm tra định dạng Email và độ dài Mật khẩu (tối thiểu 8 ký tự). | N/A |
+| 4 | Hệ thống | | Đối chiếu thông tin trong CSDL, giải mã kiểm tra mật khẩu bằng BCrypt. | N/A |
+| 5 | Hệ thống | | Xác nhận trạng thái tài khoản hoạt động (`status = ACTIVE`). | N/A |
+| 6 | Hệ thống | | Trả về Access Token (trong JSON body, hạn 15 phút) và Refresh Token (lưu trong HttpOnly Cookie, hạn 7 ngày). | `200 OK` |
+| 7 | Hệ thống | | Điều hướng người dùng về trang giao diện tương ứng với vai trò (RBAC). | Điều hướng client |
+
+---
+
+## 4. Luồng xử lý ngoại lệ (Exception Flows)
+
+### EX-01: Người dùng nhập sai mật khẩu quá 5 lần liên tiếp
+1. Mỗi lần đăng nhập sai mật khẩu, hệ thống tăng biến đếm `failed_attempts` lên 1 và trả về HTTP `401 Unauthorized` kèm thông điệp: `"Mật khẩu không chính xác. Bạn còn {5 - failed_attempts} lần thử."`
+2. Khi `failed_attempts` đạt mức **5**:
+   * Hệ thống tạm khóa tài khoản bằng cách cập nhật trường `lock_until = CurrentTime + 15 minutes`.
+   * Reset `failed_attempts` về 0.
+   * Ghi nhận log bảo mật: `[WARN] Account {Email} locked temporarily due to 5 consecutive failed login attempts. IP: {Client_IP}`.
+   * Gửi email cảnh báo đăng nhập bất thường đến email của người dùng.
+   * Trả về HTTP `423 Locked` với thông báo: `"Tài khoản của bạn đã bị tạm khóa trong 15 phút do nhập sai mật khẩu quá nhiều lần."`
+3. Nếu đăng nhập lại trong thời gian khóa, hệ thống từ chối và trả về HTTP `423 Locked` kèm thông báo: `"Tài khoản đang bị khóa. Vui lòng thử lại sau {Remaining_Minutes} phút."`
+4. Sau khi hết thời gian khóa, ở lần đăng nhập tiếp theo, hệ thống yêu cầu người dùng phải hoàn thành thêm mã xác thực CAPTCHA gửi kèm trong request.
+
+### EX-02: Token JWT (Access Token) hết hạn khi phiên đang diễn ra
+1. Khi client gửi API Request và nhận phản hồi HTTP `401 Unauthorized` với mã lỗi `ERR_TOKEN_EXPIRED`.
+2. Client-side tự động gửi yêu cầu POST đến `/api/v1/auth/refresh` (Refresh Token tự động đính kèm trong cookie).
+3. **Trường hợp 2.1: Refresh Token hợp lệ và còn hạn:**
+   * Hệ thống xác thực thành công, cấp Access Token mới trả về trong Response Body.
+   * Client-side lưu Access Token mới và thực hiện lại API Request bị gián đoạn ở bước 1. Người dùng không nhận thấy sự ngắt quãng.
+4. **Trường hợp 2.2: Refresh Token hết hạn hoặc không hợp lệ:**
+   * Hệ thống trả về HTTP `401 Unauthorized` với mã lỗi `ERR_SESSION_EXPIRED` và xóa cookie Refresh Token.
+   * Client-side xóa Access Token khỏi bộ nhớ tạm, lưu lại URL hiện tại, chuyển hướng người dùng về trang `/login` và hiển thị thông báo: `"Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại."`
+
+### EX-03: Tài khoản ở trạng thái khóa (Inactive) nhưng cố tình đăng nhập
+1. Người dùng nhập đúng Email và Mật khẩu và nhấn "Đăng nhập".
+2. Hệ thống kiểm tra thông tin chính xác nhưng phát hiện trạng thái tài khoản trong CSDL là `INACTIVE` hoặc `SUSPENDED`.
+3. Hệ thống thực hiện:
+   * Ghi log bảo mật: `[WARN] Blocked login attempt on inactive account: {Email}. IP: {Client_IP}`.
+   * Trả về HTTP `403 Forbidden` kèm mã lỗi nội bộ `ERR_ACCOUNT_DISABLED`.
+   * Hiển thị thông báo chung ra giao diện: `"Tên đăng nhập hoặc mật khẩu không chính xác hoặc tài khoản đã bị tạm khóa. Vui lòng liên hệ quản trị viên."` (Thông điệp chung nhằm tránh nguy cơ dò quét thông tin tài khoản).
+
+---
+
+## 5. Yêu cầu phi chức năng về bảo mật
+* Mật khẩu lưu trữ trong CSDL phải được băm bằng thuật toán `BCrypt` với Work Factor tối thiểu là 10.
+* Refresh Token bắt buộc phải cấu hình các cờ: `HttpOnly` (chống XSS), `Secure` (chỉ truyền qua HTTPS), và `SameSite=Strict` (chống CSRF).
+* Áp dụng Rate Limiting tối đa 10 requests đăng nhập/phút trên một địa chỉ IP.
+```

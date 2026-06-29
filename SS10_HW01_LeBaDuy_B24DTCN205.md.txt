@@ -1,0 +1,55 @@
+# BÀI TẬP VỀ NHÀ - SESSION 10
+## BÀI 1: PHÂN TÍCH & LỰA CHỌN CHIẾN LƯỢC TÀI LIỆU HÓA (DẠNG PHÂN TÍCH)
+
+* **Họ và tên học viên:** Lê Bá Duy
+* **Mã số sinh viên:** B24DTCN205
+* **Lớp:** IT212 - SS10
+
+---
+
+### 1. ĐÁP ÁN LỰA CHỌN
+**Phương án tối ưu nhất:** **Phương án B**
+> Khởi tạo workspace trong Antigravity (version 1.23+), index toàn bộ thư mục `Guai-api`. Sử dụng prompt: *"Act as a System Analyst. Đọc toàn bộ luồng xử lý từ API endpoint /api/v1/checkout, đi qua các service và filter bảo mật. Hãy tổng hợp logic nghiệp vụ thành một bản đặc tả Use Case (SRS format) bao gồm: Pre-conditions, Main flow, và Exceptions."*
+
+---
+
+### 2. PHÂN TÍCH CHI TIẾT LÝ DO CHỌN PHƯƠNG ÁN B
+
+Phương án B là tối ưu nhất vì nó khai thác triệt để sức mạnh của công cụ **Antigravity (version 1.23+)** được học trong Session 10 thông qua các yếu tố sau:
+
+* **Khả năng hiểu ngữ cảnh toàn cục (Global Context & Code Indexing):**
+  * Antigravity không chỉ đọc từng file riêng lẻ mà thực hiện index toàn bộ cấu trúc thư mục của dự án `Guai-api`. Điều này giúp AI xây dựng được bản đồ phụ thuộc (dependency graph) giữa các thành phần.
+  * Khi yêu cầu phân tích luồng `/api/v1/checkout`, Antigravity tự động liên kết và lần theo luồng đi của dữ liệu từ `Controller` -> đi qua các lớp bảo mật `JWT Security Filter` -> gọi xuống `Service` xử lý nghiệp vụ -> và tương tác với database thông qua `Repository`.
+* **Khả năng lập luận đa bước của Agentic AI (Multi-step Reasoning & Agentic Workflow):**
+  * Khác với các Chatbot thông thường, Antigravity hoạt động như một Agent. Nó có khả năng tự động thực hiện các tác vụ phụ như tìm kiếm (grep), đọc các file liên quan mà người dùng không cần chỉ định cụ thể.
+  * Nếu trong quá trình phân tích phát hiện thêm các file cấu hình hoặc các DTO/Entity bổ trợ, Antigravity sẽ tự động truy vết và đưa vào ngữ cảnh phân tích mà không bị đứt gãy thông tin.
+* **Tối ưu hóa vai trò và định dạng đầu ra (Persona & Structured Output):**
+  * Prompt đã thiết lập vai trò rõ ràng (`Act as a System Analyst`) giúp định hình giọng văn và tư duy của AI từ góc nhìn nghiệp vụ thay vì giải thích kỹ thuật thuần túy.
+  * Yêu cầu đầu ra theo chuẩn tài liệu SRS (`Pre-conditions`, `Main flow`, `Exceptions`) giúp kết quả trả về có tính cấu trúc cao, có thể sử dụng trực tiếp cho tài liệu dự án mà không mất công biên tập lại.
+* **Tiết kiệm thời gian và công sức tối đa:**
+  * Chỉ với một câu prompt duy nhất, lập trình viên/BA nhận được toàn bộ tài liệu đặc tả hoàn chỉnh mà không cần thực hiện các thao tác thủ công phức tạp.
+
+---
+
+### 3. PHÂN TÍCH LỖ HỔNG VÀ RỦI RO CỦA CÁC PHƯƠNG ÁN CÒN LẠI
+
+#### 🔴 Phương án A: Mở từng file trong VSCode, bôi đen và dùng GitHub Copilot Chat giải thích từng đoạn để tự tổng hợp.
+
+* **Thất thoát ngữ cảnh cực kỳ nghiêm trọng (Severe Context Loss):**
+  * GitHub Copilot Chat (khi dùng tính năng giải thích đoạn code được chọn) hoạt động dựa trên ngữ cảnh cục bộ (Local Context). Nó chỉ nhìn thấy đoạn code được bôi đen hoặc file đang mở.
+  * Khi bôi đen code trong `Controller`, Copilot sẽ không biết `JWT Security Filter` đã xác thực những gì trước đó, hoặc `Service` sẽ xử lý các ràng buộc database ra sao. Logic thanh toán sẽ bị xé nhỏ thành các mảnh vụn không liên kết.
+* **Tải nhận thức lớn cho lập trình viên (High Cognitive Load):**
+  * Lập trình viên phải đóng vai trò là "chất keo" kết nối các câu trả lời vụn vặt từ Copilot để tự viết lại tài liệu. Điều này rất dễ dẫn đến sai sót, hiểu sai luồng đi của dữ liệu hoặc bỏ sót các bước trung gian.
+* **Tốn thời gian và hiệu suất kém:**
+  * Việc lặp đi lặp lại thao tác: Mở file -> Bôi đen -> Gõ prompt -> Đọc hiểu -> Copy ra file nháp -> Tổng hợp lại, làm giảm đáng kể hiệu suất làm việc.
+
+#### 🔴 Phương án C: Copy thủ công nội dung của 5 file code Java liên quan, dán vào giao diện web ChatGPT/Gemini.
+
+* **Rủi ro bỏ sót thành phần quan trọng (Manual Selection Error):**
+  * Việc lựa chọn "5 file liên quan" hoàn toàn dựa trên cảm tính và trí nhớ của lập trình viên. Rất có thể có file thứ 6, thứ 7 (ví dụ: một class định nghĩa hằng số trạng thái giao dịch, hoặc một cấu hình Exception Handler toàn cục) bị bỏ sót, dẫn đến tài liệu đặc tả thiếu chính xác.
+* **Mất thông tin về cấu trúc và mối quan hệ dự án (Loss of Project Structure):**
+  * Khi copy-paste text thuần túy vào Web UI, AI sẽ mất đi thông tin về cấu trúc thư mục, các thiết lập build (như Maven/Gradle) và các quan hệ kế thừa/phụ thuộc vốn có trong IDE. AI phải tự suy đoán các mối liên kết này, dễ dẫn đến hiện tượng "ảo tưởng" (hallucination).
+* **Rủi ro bảo mật thông tin (Security & Intellectual Property Risks):**
+  * Việc copy trực tiếp mã nguồn của dự án lên các công cụ Web AI công cộng (phiên bản miễn phí hoặc không có cam kết bảo mật doanh nghiệp) vi phạm nghiêm trọng quy định an toàn thông tin, dễ làm rò rỉ tài sản trí tuệ của doanh nghiệp.
+* **Khó khăn trong việc cập nhật (Maintenance Overhead):**
+  * Mỗi khi code có sự thay đổi nhỏ ở một trong các file, lập trình viên lại phải thực hiện lại quy trình copy-paste thủ công toàn bộ các file để AI cập nhật lại tài liệu, cực kỳ bất tiện và dễ sai lệch phiên bản.

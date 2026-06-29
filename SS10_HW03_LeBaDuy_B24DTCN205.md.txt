@@ -1,0 +1,112 @@
+# BÀI TẬP VỀ NHÀ - SESSION 10
+## BÀI 3: ĐỌC HIỂU CODE & CẬP NHẬT ĐẶC TẢ HỆ THỐNG
+
+* **Họ và tên:** Lê Bá Duy
+* **Mã số sinh viên:** B24DTCN205
+* **Lớp:** IT212 - SS10
+
+---
+
+### 1. PROMPT ĐÃ THIẾT KẾ (DÙNG CHO ANTIGRAVITY)
+
+```markdown
+**Vai trò (Role):**
+Bạn là một Chuyên gia phân tích nghiệp vụ (Senior System Analyst) phối hợp cùng Chuyên gia thiết kế hệ thống (Software Architect).
+
+**Ngữ cảnh (Context):**
+Chúng ta đang tiến hành kiểm tra mã nguồn (Code Review) module Giỏ hàng (Cart) của hệ thống Shop AI. Dưới đây là đoạn mã xử lý thêm sản phẩm vào giỏ hàng trong lớp `CartService.java` đã được index:
+
+```java
+@Service
+public class CartService {
+    @Autowired
+    private CartRepository cartRepository;
+    @Autowired
+    private ProductRepository productRepository;
+ 
+    public void addToCart(Long userId, Long productId, int quantity) {
+        Product product = productRepository.findById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        
+        CartItem item = cartRepository.findByUserIdAndProductId(userId, productId);
+        if (item != null) {
+            item.setQuantity(item.getQuantity() + quantity);
+        } else {
+            item = new CartItem(userId, productId, quantity);
+        }
+        cartRepository.save(item);
+    }
+}
+```
+
+**Mục tiêu (Goal):**
+Hãy thực hiện đồng thời 2 tác vụ sau để cải tiến hệ thống:
+1. **Chỉ ra các lỗ hổng logic (Logic Flaws):** Phân tích chi tiết các điểm thiếu sót về mặt nghiệp vụ và kỹ thuật trong đoạn mã nguồn trên (đặc biệt tập trung vào các trường hợp biên của biến `quantity`, kiểm tra tồn kho sản phẩm, trạng thái hoạt động của sản phẩm và các vấn đề về tranh chấp tài nguyên).
+2. **Xây dựng Quy tắc nghiệp vụ (Business Rules):** Xuất ra danh sách các quy tắc nghiệp vụ theo chuẩn tài liệu SRS (định danh dạng `BR-CART-XX`) tích hợp các giải pháp vá lỗi logic trên, làm căn cứ chính xác để đội ngũ Developer thực hiện chỉnh sửa mã nguồn.
+
+**Định dạng (Format):**
+Trình bày bằng Tiếng Việt dưới dạng tài liệu Markdown chuyên nghiệp.
+```
+
+---
+
+### 2. PHẢN HỒI CỦA AI (LỖ HỔNG LOGIC & DANH SÁCH BUSINESS RULES)
+
+Dưới đây là nội dung phân tích lỗi và tài liệu Quy tắc nghiệp vụ (Business Rules) do AI thiết lập để vá lỗi logic cho `CartService.java`:
+
+```markdown
+# TÀI LIỆU PHÂN TÍCH LOGIC CODE & ĐẶC TẢ QUY TẮC NGHIỆP VỤ GIỎ HÀNG (CART SERVICE)
+
+## PHẦN 1: PHÂN TÍCH LỖ HỔNG LOGIC TRONG MÃ NGUỒN HIỆN TẠI
+
+Qua rà soát mã nguồn phương thức `addToCart` trong lớp `CartService.java`, chúng tôi phát hiện 5 lỗ hổng logic nghiệp vụ và kỹ thuật nghiêm trọng sau:
+
+1. **Thiếu kiểm tra tính hợp lệ của số lượng yêu cầu (`quantity` âm hoặc bằng 0):**
+   * *Mô tả:* Mã nguồn hiện tại không kiểm tra giá trị của tham số `quantity` truyền vào. Người dùng hoặc kẻ tấn công có thể gửi yêu cầu với `quantity <= 0` (ví dụ: `-5`).
+   * *Hệ quả:* Khi cộng dồn `item.getQuantity() + quantity`, số lượng trong giỏ hàng sẽ bị giảm đi hoặc trở thành số âm, phá vỡ logic tính toán giá trị giỏ hàng và thanh toán.
+2. **Thiếu kiểm tra số lượng tồn kho (Inventory/Stock Validation):**
+   * *Mô tả:* Hệ thống lấy thông tin `Product` nhưng hoàn toàn không kiểm tra số lượng tồn kho hiện tại của sản phẩm (`product.getInventory()` hoặc `product.getStock()`).
+   * *Hệ quả:* Khách hàng có thể thêm vào giỏ hàng số lượng sản phẩm lớn hơn nhiều so với số lượng thực tế mà cửa hàng đang có (ví dụ: tồn kho còn 2 sản phẩm nhưng khách hàng thêm 100 sản phẩm). Điều này dẫn đến lỗi bán vượt mức (Overselling) khi thanh toán.
+3. **Thiếu kiểm tra tổng số lượng sau cộng dồn với tồn kho:**
+   * *Mô tả:* Kể cả khi sản phẩm đã tồn tại trong giỏ (`item != null`), việc cộng thêm `quantity` mới vào số lượng cũ (`item.getQuantity() + quantity`) cũng không được kiểm tra chéo với số lượng tồn kho thực tế của sản phẩm tại thời điểm đó.
+4. **Thiếu kiểm tra trạng thái hoạt động của sản phẩm (Product Status):**
+   * *Mô tả:* Hệ thống chỉ kiểm tra sản phẩm có tồn tại hay không (`ResourceNotFoundException`), nhưng không kiểm tra trạng thái bán của sản phẩm (ví dụ: sản phẩm bị ngừng bán `status = INACTIVE` hoặc đã ẩn `status = HIDDEN`).
+   * *Hệ quả:* Khách hàng vẫn có thể thêm các sản phẩm đã ngừng kinh doanh vào giỏ hàng và tiến hành mua sắm.
+5. **Rủi ro tranh chấp dữ liệu khi xử lý đồng thời (Concurrency / Race Condition):**
+   * *Mô tả:* Thao tác đọc dữ liệu giỏ hàng (`findByUserIdAndProductId`), tính toán cộng dồn số lượng ở tầng Java, và lưu lại (`save`) được thực hiện tuần tự mà không có cơ chế khóa (Locking).
+   * *Hệ quả:* Nếu người dùng gửi nhiều yêu cầu thêm sản phẩm đồng thời (Double click hoặc dùng tool gửi request liên tục), hệ thống có thể gặp lỗi mất dữ liệu cập nhật (Lost Update), dẫn đến số lượng thực tế trong giỏ hàng nhỏ hơn số lượng người dùng đã thêm.
+
+---
+
+## PHẦN 2: DANH SÁCH QUY TẮC NGHIỆP VỤ (BUSINESS RULES) - CHUẨN SRS
+
+Dưới đây là các quy tắc nghiệp vụ bắt buộc phải áp dụng khi thực hiện sửa đổi (refactor) phương thức `addToCart`:
+
+### **BR-CART-01: Xác thực số lượng đầu vào (Quantity Input Validation)**
+* **Mô tả:** Số lượng sản phẩm yêu cầu thêm vào giỏ hàng trong mỗi lượt gửi yêu cầu bắt buộc phải là một số nguyên dương lớn hơn 0.
+* **Tiền điều kiện:** Nhận yêu cầu từ API `/api/v1/cart/add`.
+* **Quy tắc kiểm tra:** `quantity > 0`.
+* **Hành vi khi vi phạm:** Hệ thống từ chối xử lý, ném ngoại lệ `IllegalArgumentException` và phản hồi về client với HTTP Status `400 Bad Request` kèm thông báo: `"Số lượng sản phẩm thêm vào giỏ hàng phải lớn hơn 0."`
+
+### **BR-CART-02: Kiểm tra trạng thái bán của sản phẩm (Product Status Check)**
+* **Mô tả:** Chỉ cho phép thêm vào giỏ hàng những sản phẩm đang ở trạng thái hoạt động và được phép kinh doanh trên hệ thống.
+* **Tiền điều kiện:** Tìm thấy sản phẩm theo `productId` trong cơ sở dữ liệu.
+* **Quy tắc kiểm tra:** `product.getStatus() == ProductStatus.ACTIVE`.
+* **Hành vi khi vi phạm:** Hệ thống từ chối xử lý, ném ngoại lệ `InvalidProductStateException` và phản hồi về client với HTTP Status `400 Bad Request` kèm thông báo: `"Sản phẩm hiện không còn kinh doanh hoặc đã bị ngừng bán."`
+
+### **BR-CART-03: Kiểm tra giới hạn tồn kho (Inventory Limits Check)**
+* **Mô tả:** Tổng số lượng của một mặt hàng trong giỏ sau khi thêm không được phép vượt quá số lượng hàng tồn kho thực tế có sẵn của sản phẩm đó.
+* **Công thức kiểm tra:**
+  * Nếu sản phẩm chưa có trong giỏ: `quantity <= product.getAvailableStock()`.
+  * Nếu sản phẩm đã có trong giỏ: `(current_cart_quantity + quantity) <= product.getAvailableStock()`.
+* **Hành vi khi vi phạm:** Hệ thống từ chối xử lý, ném ngoại lệ `InsufficientStockException` và phản hồi về client với HTTP Status `409 Conflict` kèm thông báo: `"Số lượng yêu cầu vượt quá số lượng sản phẩm hiện có trong kho (Tối đa: {product.getAvailableStock()})."`
+
+### **BR-CART-04: Giới hạn số lượng tối đa của một mặt hàng trong giỏ (Max Cart Item Limit)**
+* **Mô tả:** Để tránh hành vi spam hoặc đặt hàng ảo, hệ thống giới hạn mỗi người dùng chỉ được phép lưu trữ tối đa một số lượng nhất định cho một mã sản phẩm trong giỏ hàng.
+* **Quy tắc kiểm tra:** `(current_cart_quantity + quantity) <= 99` (Giới hạn tối đa 99 sản phẩm cho mỗi loại mặt hàng).
+* **Hành vi khi vi phạm:** Hệ thống từ chối xử lý, ném ngoại lệ `CartLimitExceededException` và phản hồi về client với HTTP Status `400 Bad Request` kèm thông báo: `"Bạn chỉ có thể thêm tối đa 99 sản phẩm của mặt hàng này vào giỏ hàng."`
+
+### **BR-CART-05: Đảm bảo tính nhất quán dữ liệu đồng thời (Concurrency Control)**
+* **Mô tả:** Hệ thống phải sử dụng cơ chế Khóa bi quan (Pessimistic Locking) hoặc Khóa lạc quan (Optimistic Locking) khi truy vấn thông tin giỏ hàng để tránh hiện tượng Lost Update.
+* **Giải pháp kỹ thuật khuyến nghị:** Sử dụng `@Lock(LockModeType.PESSIMISTIC_WRITE)` trên phương thức `findByUserIdAndProductId` trong `CartRepository` để khóa dòng dữ liệu giỏ hàng của user đó cho đến khi transaction hoàn tất.
+```
